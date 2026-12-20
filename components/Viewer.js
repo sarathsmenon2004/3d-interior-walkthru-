@@ -153,7 +153,7 @@ export default function Viewer({ slug, title }) {
           <div className="track">
             <div className="fill" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
-          <span>Loading the model {progress ? `${Math.round(progress * 100)}%` : ''}</span>
+          <span>{progress >= 1 ? 'Preparing the rooms' : `Loading the model ${progress ? `${Math.round(progress * 100)}%` : ''}`}</span>
         </div>
       )}
 

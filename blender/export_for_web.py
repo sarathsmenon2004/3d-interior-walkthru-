@@ -12,10 +12,11 @@ This script works those node chains out on the texture pixels first, so the web 
 gets the colour you see in Blender.
 """
 import bpy, os, time
+from collections import defaultdict
 import numpy as np
 
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
-MAX_TEX = 2048  # larger baked textures are scaled down for the web
+MAX_TEX = 1024  # textures are scaled down to this for the web (download and GPU memory)
 
 
 class Unsupported(Exception):
@@ -265,6 +266,44 @@ def drop_empty_images(objs):
     return n
 
 
+def shrink_textures():
+    n = 0
+    for img in bpy.data.images:
+        w, h = img.size
+        if w and h and max(w, h) > MAX_TEX:
+            k = MAX_TEX / max(w, h)
+            img.scale(max(1, int(w * k)), max(1, int(h * k)))
+            n += 1
+    return n
+
+
+def merge_by_collection(objs):
+    """Join each collection's meshes into one object: the browser draws per object and material,
+    so 800 objects become a few dozen draw calls. Cameras and lights stay separate."""
+    for o in bpy.context.scene.objects:  # keep lamps and cameras where they are when parents merge
+        if o.type in ('LIGHT', 'CAMERA') and o.parent:
+            mw = o.matrix_world.copy()
+            o.parent = None
+            o.matrix_world = mw
+    groups = defaultdict(list)
+    for o in objs:
+        groups[o.users_collection[0].name if o.users_collection else ''].append(o)
+    if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    before = len(objs)
+    for group in groups.values():
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in group:
+            o.hide_select = False
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = group[0]
+        bpy.ops.object.make_single_user(object=True, obdata=True)
+        bpy.ops.object.convert(target='MESH')  # applies modifiers
+        if len(group) > 1:
+            bpy.ops.object.join()
+    return before, len(groups)
+
+
 def main():
     src = bpy.data.filepath
     if not src:
@@ -277,6 +316,8 @@ def main():
     try:
         empty = drop_empty_images(objs)
         report = bake_base_colors(objs)
+        shrunk = shrink_textures()
+        merged = merge_by_collection(objs)
         bpy.ops.export_scene.gltf(
             filepath=out, export_format='GLB', use_visible=True,
             export_cameras=True, export_lights=True, export_apply=True,
@@ -287,9 +328,10 @@ def main():
         bpy.ops.wm.revert_mainfile()  # leave the .blend exactly as it was
     mb = os.path.getsize(out) / 1e6
     print(f'\nWrote {out} ({mb:.1f} MB) in {time.time() - t0:.0f} s')
-    print(f'Removed {empty} missing-image nodes')
+    print(f'Removed {empty} missing-image nodes, scaled down {shrunk} textures, merged {merged[0]} objects into {merged[1]}')
     print('\n'.join(sorted(report)))
-    return {'file': out, 'mb': round(mb, 1), 'missing_images_removed': empty, 'materials': sorted(report)}
+    return {'file': out, 'mb': round(mb, 1), 'missing_images_removed': empty, 'textures_scaled': shrunk,
+            'objects': f'{merged[0]} -> {merged[1]}', 'materials': len(report)}
 
 
 if __name__ == '__main__':
