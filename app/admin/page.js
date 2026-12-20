@@ -53,6 +53,12 @@ export default function Admin() {
 
     try {
       setPct(0);
+      const check = await fetch('/api/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      if (!check.ok) throw new Error((await check.json().catch(() => ({}))).error || `Server error ${check.status}`);
       const blob = await upload(`projects/${slug}/models/${safeFileName(file.name)}`, file, {
         access: 'public',
         handleUploadUrl: '/api/upload',
@@ -76,10 +82,7 @@ export default function Admin() {
       setStatus({ kind: 'ok', text: `Published version ${data.version.number}. Anyone with the link sees it within a few seconds.` });
     } catch (err) {
       const msg = String(err.message || err);
-      setStatus({
-        kind: 'error',
-        text: /password/i.test(msg) ? 'Wrong password. Use the ADMIN_PASSWORD you set in Vercel.' : `Upload failed: ${msg}`,
-      });
+      setStatus({ kind: 'error', text: msg.startsWith('Vercel Blob') ? `Upload failed: ${msg}` : msg });
     } finally {
       setPct(null);
     }
