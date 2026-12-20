@@ -1,5 +1,5 @@
 'use client';
-import { upload } from '@vercel/blob/client';
+import { uploadPresigned } from '@vercel/blob/client';
 import { useEffect, useState } from 'react';
 import { isSlug, safeFileName, toSlug } from '@/lib/validate';
 
@@ -59,12 +59,11 @@ export default function Admin() {
         body: JSON.stringify({ password }),
       });
       if (!check.ok) throw new Error((await check.json().catch(() => ({}))).error || `Server error ${check.status}`);
-      const blob = await upload(`projects/${slug}/models/${safeFileName(file.name)}`, file, {
+      const blob = await uploadPresigned(`projects/${slug}/models/${safeFileName(file.name)}`, file, {
         access: 'public',
         handleUploadUrl: '/api/upload',
         clientPayload: JSON.stringify({ password }),
         contentType: 'model/gltf-binary',
-        multipart: file.size > 20 * 1024 * 1024,
         onUploadProgress: ({ percentage }) => setPct(percentage),
       });
       const res = await fetch(`/api/projects/${slug}`, {

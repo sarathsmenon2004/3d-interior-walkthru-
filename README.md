@@ -20,7 +20,7 @@ Built with Next.js 15, three.js and Vercel Blob storage.
    git push -u origin main
    ```
 2. In Vercel, click **Add New → Project**, import the repository, and click **Deploy**. The first deploy builds, but uploads won't work until you finish steps 3 and 4.
-3. **Add storage.** In the project, open **Storage → Create → Blob**, create a store, and connect it to this project. Vercel adds `BLOB_READ_WRITE_TOKEN` for you.
+3. **Add storage.** In the project, open **Storage → Create → Blob**, create a store with **Public** access, and connect it to this project. Vercel adds `BLOB_STORE_ID` and `BLOB_WEBHOOK_PUBLIC_KEY` for you (older stores add `BLOB_READ_WRITE_TOKEN` instead; either works).
 4. **Set your password.** Open **Settings → Environment Variables** and add `ADMIN_PASSWORD` with a long password that only you know.
 5. **Redeploy** (Deployments → ⋯ → Redeploy) so both variables take effect.
 
@@ -56,7 +56,7 @@ Every later upload with the same project name becomes the next version on the sa
 
 ```bash
 npm install
-vercel link && vercel env pull .env.local   # pulls BLOB_READ_WRITE_TOKEN and ADMIN_PASSWORD
+vercel link && vercel env pull .env.local   # pulls the Blob settings and ADMIN_PASSWORD
 npm run dev
 ```
 
